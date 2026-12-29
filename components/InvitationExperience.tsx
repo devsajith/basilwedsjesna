@@ -1,11 +1,54 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Mail } from "lucide-react";
 import type { InvitationConfig } from "@/config/invitation";
 import { BotanicalDivider } from "./BotanicalDecor";
 import { MusicPlayer } from "./MusicPlayer";
 import { OpeningEnvelope } from "./OpeningEnvelope";
+
+interface YouTubePlayer {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
+  setVolume: (volume: number) => void;
+  unMute: () => void;
+  getPlayerState: () => number;
+  destroy: () => void;
+}
+
+interface YouTubePlayerEvent {
+  target: YouTubePlayer;
+  data: number;
+}
+
+interface YouTubeAPI {
+  Player: new (
+    element: HTMLElement,
+    options: {
+      height?: string | number;
+      width?: string | number;
+      videoId: string;
+      playerVars?: Record<string, string | number>;
+      events?: {
+        onReady?: (event: YouTubePlayerEvent) => void;
+        onStateChange?: (event: YouTubePlayerEvent) => void;
+        onError?: () => void;
+      };
+    }
+  ) => YouTubePlayer;
+  PlayerState: {
+    ENDED: number;
+    PLAYING: number;
+    PAUSED: number;
+  };
+}
+
+declare global {
+  interface Window {
+    YT?: YouTubeAPI;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
 
 interface InvitationExperienceProps {
   config: InvitationConfig;
@@ -16,12 +59,21 @@ export function InvitationExperience({
   config,
   children,
 }: InvitationExperienceProps) {
-  const [envelopeOpen, setEnvelopeOpen] = useState(false);
-  const [envelopeKey, setEnvelopeKey] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const youtubeVideoId = config.music.youtubeVideoId?.trim() || "";
+  const useYouTube = Boolean(youtubeVideoId);
 
+  const [envelopeOpen, setEnvelopeOpen] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ytContainerRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<YouTubePlayer | null>(null);
+  const ytReadyRef = useRef(false);
+  const pendingPlayRef = useRef(false);
+
+  // Initialize local <audio> listeners when not using YouTube
   useEffect(() => {
+    if (useYouTube) return;
     const audio = audioRef.current;
     if (!audio) return;
     audio.volume = config.music.defaultVolume;
@@ -39,9 +91,124 @@ export function InvitationExperience({
       audio.removeEventListener("pause", handlePause);
       audio.removeEventListener("play", handlePlay);
     };
-  }, [config.music.defaultVolume]);
+  }, [useYouTube, config.music.defaultVolume]);
+
+  // Initialize official YouTube IFrame Player API when youtubeVideoId is set
+  useEffect(() => {
+    if (!useYouTube) return;
+    let cancelled = false;
+    const targetVolume = Math.round(
+      Math.max(0, Math.min(1, config.music.defaultVolume)) * 100
+    );
+
+    const createPlayer = () => {
+      if (cancelled || !ytContainerRef.current || !window.YT?.Player) return;
+      if (ytPlayerRef.current) return;
+
+      const mountNode = document.createElement("div");
+      ytContainerRef.current.replaceChildren(mountNode);
+
+      ytPlayerRef.current = new window.YT.Player(mountNode, {
+        width: 200,
+        height: 200,
+        videoId: youtubeVideoId,
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          disablekb: 1,
+          enablejsapi: 1,
+          fs: 0,
+          loop: 1,
+          modestbranding: 1,
+          origin: window.location.origin,
+          playlist: youtubeVideoId,
+          playsinline: 1,
+          rel: 0,
+        },
+        events: {
+          onReady: (event) => {
+            if (cancelled) return;
+            ytReadyRef.current = true;
+            event.target.setVolume(targetVolume);
+            if (pendingPlayRef.current) {
+              pendingPlayRef.current = false;
+              event.target.unMute();
+              event.target.playVideo();
+            }
+          },
+          onStateChange: (event) => {
+            if (cancelled || !window.YT) return;
+            if (event.data === window.YT.PlayerState.PLAYING) {
+              setIsPlaying(true);
+            } else if (event.data === window.YT.PlayerState.PAUSED) {
+              setIsPlaying(false);
+            } else if (event.data === window.YT.PlayerState.ENDED) {
+              event.target.seekTo(0, true);
+              event.target.playVideo();
+            }
+          },
+          onError: () => {
+            if (cancelled) return;
+            pendingPlayRef.current = false;
+            setIsPlaying(false);
+          },
+        },
+      });
+    };
+
+    if (window.YT?.Player) {
+      createPlayer();
+    } else {
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        prevReady?.();
+        createPlayer();
+      };
+
+      const apiSrc = "https://www.youtube.com/iframe_api";
+      if (!document.querySelector(`script[src="${apiSrc}"]`)) {
+        const script = document.createElement("script");
+        script.src = apiSrc;
+        script.async = true;
+        document.head.appendChild(script);
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      ytReadyRef.current = false;
+      pendingPlayRef.current = false;
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch {
+          // Ignore teardown errors if iframe was already removed
+        }
+        ytPlayerRef.current = null;
+      }
+    };
+  }, [useYouTube, youtubeVideoId, config.music.defaultVolume]);
 
   const tryStartMusic = useCallback(() => {
+    if (useYouTube) {
+      const player = ytPlayerRef.current;
+      if (player && ytReadyRef.current) {
+        try {
+          player.setVolume(
+            Math.round(Math.max(0, Math.min(1, config.music.defaultVolume)) * 100)
+          );
+          player.unMute();
+          player.playVideo();
+        } catch {
+          setIsPlaying(false);
+        }
+      } else {
+        // Player script still loading; start once onReady fires
+        pendingPlayRef.current = true;
+      }
+      return;
+    }
+
     const audio = audioRef.current;
     if (!audio) return;
     audio.volume = config.music.defaultVolume;
@@ -54,9 +221,33 @@ export function InvitationExperience({
           setIsPlaying(false);
         });
     }
-  }, [config.music.defaultVolume]);
+  }, [useYouTube, config.music.defaultVolume]);
 
   const handleToggleMusic = useCallback(() => {
+    if (useYouTube) {
+      const player = ytPlayerRef.current;
+      if (!player || !ytReadyRef.current) {
+        pendingPlayRef.current = !pendingPlayRef.current;
+        return;
+      }
+      try {
+        if (isPlaying) {
+          pendingPlayRef.current = false;
+          player.pauseVideo();
+          setIsPlaying(false);
+        } else {
+          player.setVolume(
+            Math.round(Math.max(0, Math.min(1, config.music.defaultVolume)) * 100)
+          );
+          player.unMute();
+          player.playVideo();
+        }
+      } catch {
+        setIsPlaying(false);
+      }
+      return;
+    }
+
     const audio = audioRef.current;
     if (!audio) return;
     if (audio.paused) {
@@ -65,28 +256,30 @@ export function InvitationExperience({
       audio.pause();
       setIsPlaying(false);
     }
-  }, [tryStartMusic]);
-
-  const handleReplayEnvelope = useCallback(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    setEnvelopeKey((prev) => prev + 1);
-    setEnvelopeOpen(false);
-  }, []);
+  }, [useYouTube, isPlaying, config.music.defaultVolume, tryStartMusic]);
 
   return (
     <>
-      {/* Hidden looping audio element controlled strictly by user interaction */}
-      <audio
-        ref={audioRef}
-        src={config.music.src}
-        loop
-        preload="none"
-        aria-hidden="true"
-      />
+      {useYouTube ? (
+        /* Off-screen YouTube IFrame Player container kept at 200x200 for reliable audio playback */
+        <div
+          ref={ytContainerRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed -top-[9999px] -left-[9999px] h-[200px] w-[200px] overflow-hidden opacity-0"
+        />
+      ) : (
+        /* Hidden looping audio element controlled strictly by user interaction */
+        <audio
+          ref={audioRef}
+          src={config.music.src}
+          loop
+          preload="none"
+          aria-hidden="true"
+        />
+      )}
 
       {/* Full-screen Luxury Opening Envelope */}
       <OpeningEnvelope
-        key={envelopeKey}
         config={config}
         isOpen={envelopeOpen}
         onStartOpening={tryStartMusic}
@@ -115,15 +308,6 @@ export function InvitationExperience({
             <p className="mt-2 text-[11px] tracking-[0.22em] text-ink-muted uppercase">
               {config.event.displayDate}
             </p>
-
-            <button
-              type="button"
-              onClick={handleReplayEnvelope}
-              className="mt-7 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-dusty-rose/40 bg-ivory px-5 py-2 text-[11px] tracking-[0.22em] text-warm-brown uppercase transition-colors hover:border-dusty-rose hover:bg-blush/50"
-            >
-              <Mail className="h-3.5 w-3.5 text-dusty-rose-deep" strokeWidth={1.6} />
-              <span>Replay Envelope</span>
-            </button>
 
             <p className="mt-8 text-[11px] tracking-[0.12em] text-ink-muted/80">
               Made with love for our celebration

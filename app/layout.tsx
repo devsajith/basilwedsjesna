@@ -45,14 +45,24 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     url: "/",
-    siteName: `${invitationConfig.groom.firstName} & ${invitationConfig.bride.firstName} — ${invitationConfig.event.ceremonyTitle}`,
+    siteName: invitationConfig.seo.title,
     title: invitationConfig.seo.title,
     description: invitationConfig.seo.description,
+    images: [
+      {
+        url: "/images/og-share.jpg",
+        width: 630,
+        height: 630,
+        type: "image/jpeg",
+        alt: invitationConfig.seo.title,
+      },
+    ],
   },
   twitter: {
-    card: "summary_large_image",
+    card: "summary",
     title: invitationConfig.seo.title,
     description: invitationConfig.seo.description,
+    images: ["/images/og-share.jpg"],
   },
   robots: {
     index: true,

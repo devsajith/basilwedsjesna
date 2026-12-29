@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { CalendarPlus, Check, Copy, Share2 } from "lucide-react";
+import React from "react";
+import { CalendarPlus, Share2 } from "lucide-react";
 import {
   buildWhatsAppShareText,
   getCoupleDisplayNames,
@@ -25,8 +25,6 @@ function escapeIcsText(value: string): string {
 }
 
 export function EventActions({ config }: EventActionsProps) {
-  const [copied, setCopied] = useState(false);
-
   const getCurrentUrl = () => {
     if (typeof window !== "undefined" && window.location?.origin) {
       return window.location.origin;
@@ -40,25 +38,6 @@ export function EventActions({ config }: EventActionsProps) {
     window.open(whatsappUrl, "_blank", "noopener,noreferrer");
   };
 
-  const handleCopyLink = async () => {
-    const url = getCurrentUrl();
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2400);
-    } catch {
-      // Fallback for older mobile webviews
-      const input = document.createElement("input");
-      input.value = url;
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand("copy");
-      document.body.removeChild(input);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2400);
-    }
-  };
-
   const handleDownloadCalendar = () => {
     if (!config.event.isoDateTime) return;
     const start = new Date(config.event.isoDateTime);
@@ -68,7 +47,9 @@ export function EventActions({ config }: EventActionsProps) {
       start.getTime() + config.event.durationMinutes * 60 * 1000
     );
     const title = `${getCoupleDisplayNames(config)} — ${config.event.ceremonyTitle}`;
-    const location = `${config.event.venueName}, ${config.event.venueAddress}`;
+    const location = config.event.venueAddress
+      ? `${config.event.venueName}, ${config.event.venueAddress}`
+      : config.event.venueName;
     const description = `${config.messages.englishBody}\n\n${getCurrentUrl()}`;
 
     const ics = [
@@ -116,26 +97,6 @@ export function EventActions({ config }: EventActionsProps) {
       >
         <Share2 className="h-4 w-4 text-warm-brown" strokeWidth={1.6} />
         <span>{config.whatsapp.buttonLabel}</span>
-      </button>
-
-      {/* Copy Link Button */}
-      <button
-        type="button"
-        onClick={handleCopyLink}
-        aria-label="Copy invitation website link"
-        className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-dusty-rose/45 bg-ivory px-6 py-3 text-xs tracking-[0.2em] text-warm-brown-deep uppercase transition-all duration-300 hover:border-dusty-rose hover:bg-blush/45 active:scale-[0.98] sm:w-auto"
-      >
-        {copied ? (
-          <>
-            <Check className="h-4 w-4 text-sage-deep" strokeWidth={2} />
-            <span>Link Copied</span>
-          </>
-        ) : (
-          <>
-            <Copy className="h-4 w-4 text-dusty-rose-deep" strokeWidth={1.6} />
-            <span>Copy Link</span>
-          </>
-        )}
       </button>
 
       {/* Optional Add to Calendar button (shown when isoDateTime is configured) */}

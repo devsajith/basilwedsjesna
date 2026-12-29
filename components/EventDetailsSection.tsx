@@ -55,8 +55,14 @@ export function EventDetailsSection({ config }: EventDetailsSectionProps) {
                 </p>
               </div>
 
-              {/* Dual Venue Cards: Engagement & Reception */}
-              <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
+              {/* Event Venue Card(s) */}
+              <div
+                className={`mt-8 grid gap-6 ${
+                  config.event.locations.length === 1
+                    ? "mx-auto max-w-md grid-cols-1"
+                    : "grid-cols-1 md:grid-cols-2 md:gap-8"
+                }`}
+              >
                 {config.event.locations.map((loc) => {
                   const hasMapsUrl = /^https?:\/\//i.test(loc.googleMapsUrl.trim());
                   const isBlush = loc.accent === "blush";

@@ -128,18 +128,28 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
         </Reveal>
 
         {/* Creative Editorial Scrapbook Grid */}
-        <div className="mt-12 grid grid-cols-1 items-start gap-8 sm:grid-cols-2 md:gap-10 lg:mt-16 lg:grid-cols-12">
+        <div
+          className={`mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2 md:gap-10 lg:mt-16 lg:grid-cols-12 ${
+            photos.length === 2 ? "lg:items-center" : "items-start"
+          }`}
+        >
           {photos.map((photo, index) => {
             // Balanced 7-photo editorial layout: (7 + 5), (4 + 4 + 4), (5 + 5 centered)
-            const spanClasses = [
-              "sm:col-span-2 lg:col-span-7 lg:mt-6",
-              "lg:col-span-5 lg:mt-0",
-              "lg:col-span-4 lg:mt-2",
-              "lg:col-span-4 lg:mt-10",
-              "lg:col-span-4 lg:mt-0",
-              "lg:col-span-5 lg:col-start-2 lg:mt-2",
-              "lg:col-span-5 lg:mt-8",
-            ];
+            const spanClasses =
+              photos.length === 2
+                ? [
+                    "sm:col-span-2 lg:col-span-7",
+                    "sm:col-span-2 sm:mx-auto sm:w-full sm:max-w-md lg:col-span-5 lg:mx-0 lg:max-w-none",
+                  ]
+                : [
+                    "sm:col-span-2 lg:col-span-7 lg:mt-6",
+                    "lg:col-span-5 lg:mt-0",
+                    "lg:col-span-4 lg:mt-2",
+                    "lg:col-span-4 lg:mt-10",
+                    "lg:col-span-4 lg:mt-0",
+                    "lg:col-span-5 lg:col-start-2 lg:mt-2",
+                    "lg:col-span-5 lg:mt-8",
+                  ];
             const spanClass = spanClasses[index % spanClasses.length];
 
             return (

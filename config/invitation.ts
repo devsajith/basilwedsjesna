@@ -55,7 +55,7 @@ export interface EventDetails {
   venueAddress: string;
   /** Primary venue Google Maps URL */
   googleMapsUrl: string;
-  /** Individual event locations (Engagement & Reception) */
+  /** Event location(s) */
   locations: EventLocation[];
 }
 
@@ -97,6 +97,8 @@ export interface InvitationConfig {
   gallery: GalleryPhoto[];
   music: {
     src: string;
+    /** Optional YouTube video or Short ID — streams via the official YouTube IFrame Player API when set */
+    youtubeVideoId?: string;
     title: string;
     subtitle: string;
     defaultVolume: number;
@@ -145,33 +147,24 @@ export const invitationConfig: InvitationConfig = {
   event: {
     ceremonyTitle: "Engagement Ceremony",
     // Update the time portion (e.g., "2027-01-10T10:30:00+05:30") and set timeConfirmed to true once confirmed.
-    isoDateTime: "2027-01-10T00:00:00+05:30",
-    timeConfirmed: false,
+    isoDateTime: "2027-01-10T12:00:00+05:30",
+    timeConfirmed: true,
     durationMinutes: 180,
     displayDate: "10 January 2027",
     displayDay: "Sunday",
-    displayTime: "Time to be announced",
-    venueName: "Mar Ignathious Noorono Church, 14 Mile",
-    venueAddress: "14th Mile, Mannamkandam, Valara P.O., Adimali, Idukki, Kerala 685561",
-    googleMapsUrl: "https://share.google/tCnIapPc1OXw4ja3U",
+    displayTime: "12:00 PM",
+    venueName: "St Antony's Catholic Church",
+    venueAddress: "",
+    googleMapsUrl: "https://share.google/BpPStR6A1NM4M6YsS",
     locations: [
       {
         id: "engagement",
         label: "Engagement Ceremony",
-        time: "Time to be announced",
-        venueName: "Mar Ignathious Noorono Church, 14 Mile",
-        address: "14th Mile, Mannamkandam, Valara P.O., Adimali, Idukki, Kerala 685561",
-        googleMapsUrl: "https://share.google/tCnIapPc1OXw4ja3U",
-        accent: "blush",
-      },
-      {
-        id: "reception",
-        label: "Reception",
-        time: "Time to be announced",
+        time: "12:00 PM",
         venueName: "St Antony's Catholic Church",
         address: "",
         googleMapsUrl: "https://share.google/BpPStR6A1NM4M6YsS",
-        accent: "sage",
+        accent: "blush",
       },
     ],
   },
@@ -217,58 +210,14 @@ export const invitationConfig: InvitationConfig = {
       tiltClass: "md:rotate-1",
       objectPosition: "50% 25%",
     },
-    {
-      id: "moment-3",
-      src: "/images/gallery-03-window.jpg",
-      alt: "Basil and Jesna smiling through a round window framed by purple bougainvillea and greenery",
-      caption: "Framed in bloom & quiet joy",
-      aspect: "portrait",
-      tiltClass: "md:-rotate-1",
-      objectPosition: "50% 30%",
-    },
-    {
-      id: "moment-4",
-      src: "/images/gallery-04-garden.jpg",
-      alt: "Basil and Jesna walking hand in hand along a garden stone path looking at each other",
-      caption: "Every step, hand in hand",
-      aspect: "portrait",
-      tiltClass: "md:rotate-[0.75deg]",
-      objectPosition: "50% 38%",
-    },
-    {
-      id: "moment-5",
-      src: "/images/gallery-05-bougainvillea.jpg",
-      alt: "Basil and Jesna holding hands and smiling warmly beside pink bougainvillea flowers",
-      caption: "Moments that feel like forever",
-      aspect: "portrait",
-      tiltClass: "md:-rotate-[0.75deg]",
-      objectPosition: "50% 32%",
-    },
-    {
-      id: "moment-6",
-      src: "/images/gallery-06-arch.jpg",
-      alt: "Basil and Jesna smiling in front of a blue wall with a white arched window",
-      caption: "Two hearts, one timeless promise",
-      aspect: "portrait",
-      tiltClass: "md:rotate-1",
-      objectPosition: "50% 45%",
-    },
-    {
-      id: "moment-7",
-      src: "/images/gallery-07-wall.jpg",
-      alt: "Basil and Jesna standing together smiling under a tiled roof awning beside a minimal wall",
-      caption: "Simple days, endless warmth",
-      aspect: "portrait",
-      tiltClass: "md:-rotate-1",
-      objectPosition: "50% 42%",
-    },
   ],
 
   music: {
-    // Replace with your preferred romantic MP3/WAV inside `public/audio/`
+    // Fallback local MP3/WAV inside `public/audio/` (used when youtubeVideoId is empty)
     src: "/audio/invitation-melody.wav",
-    title: "Soft Prelude",
-    subtitle: "Background melody",
+    youtubeVideoId: "dqixD0f4ifg",
+    title: "Background Music",
+    subtitle: "Tap to listen",
     defaultVolume: 0.35,
   },
 
@@ -279,9 +228,9 @@ export const invitationConfig: InvitationConfig = {
   },
 
   seo: {
-    title: "Basil & Jesna | Engagement Ceremony Invitation",
+    title: "Basil & Jesna — Engagement Invitation",
     description:
-      "You are warmly invited to celebrate the Engagement Ceremony of Basil & Jesna. Open the digital invitation for ceremony details, gallery, and venue directions.",
+      "You are invited to the engagement of Basil & Jesna — 10 January 2027.",
     keywords: [
       "Basil and Jesna",
       "Engagement Invitation",
