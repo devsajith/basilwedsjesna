@@ -59,24 +59,27 @@ export function EventDetailsSection({ config }: EventDetailsSectionProps) {
               <div
                 className={`mt-8 grid gap-6 ${
                   config.event.locations.length === 1
-                    ? "mx-auto max-w-md grid-cols-1"
+                    ? "mx-auto max-w-2xl grid-cols-1"
                     : "grid-cols-1 md:grid-cols-2 md:gap-8"
                 }`}
               >
                 {config.event.locations.map((loc) => {
                   const hasMapsUrl = /^https?:\/\//i.test(loc.googleMapsUrl.trim());
+                  const hasMapEmbed = Boolean(
+                    loc.mapEmbedUrl && /^https?:\/\//i.test(loc.mapEmbedUrl.trim())
+                  );
                   const isBlush = loc.accent === "blush";
 
                   return (
                     <article
                       key={loc.id}
-                      className={`flex h-full flex-col items-center justify-between rounded-2xl border px-6 py-8 text-center shadow-[0_14px_38px_-24px_rgba(121,84,94,0.22)] transition-transform duration-300 hover:-translate-y-0.5 sm:px-7 ${
+                      className={`flex h-full flex-col items-center justify-between rounded-2xl border px-5 py-8 text-center shadow-[0_14px_38px_-24px_rgba(121,84,94,0.22)] transition-transform duration-300 hover:-translate-y-0.5 sm:px-8 ${
                         isBlush
                           ? "border-dusty-rose/32 bg-gradient-to-b from-blush/28 via-ivory to-ivory"
                           : "border-sage-deep/35 bg-gradient-to-b from-sage/30 via-ivory to-ivory"
                       }`}
                     >
-                      <div className="flex flex-col items-center">
+                      <div className="flex w-full flex-col items-center">
                         <div
                           className={`flex h-12 w-12 items-center justify-center rounded-full border ${
                             isBlush
@@ -100,7 +103,7 @@ export function EventDetailsSection({ config }: EventDetailsSectionProps) {
                         </h3>
 
                         {loc.address ? (
-                          <p className="mt-2.5 flex max-w-xs items-start justify-center gap-1.5 text-sm leading-relaxed text-ink-muted">
+                          <p className="mt-2.5 flex max-w-md items-start justify-center gap-1.5 text-sm leading-relaxed text-ink-muted">
                             <MapPin
                               className="mt-0.5 h-3.5 w-3.5 shrink-0 text-dusty-rose-deep"
                               strokeWidth={1.6}
@@ -121,6 +124,22 @@ export function EventDetailsSection({ config }: EventDetailsSectionProps) {
                           <Clock className="h-3.5 w-3.5 text-dusty-rose-deep" strokeWidth={1.6} />
                           <span>{loc.time}</span>
                         </div>
+
+                        {/* Embedded Interactive Map */}
+                        {hasMapEmbed && (
+                          <div className="mt-6 w-full overflow-hidden rounded-2xl border border-dusty-rose/30 bg-ivory-warm p-1.5 shadow-[0_12px_30px_-18px_rgba(121,84,94,0.28)]">
+                            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl sm:aspect-[16/9]">
+                              <iframe
+                                src={loc.mapEmbedUrl}
+                                title={`Interactive map for ${loc.venueName}`}
+                                loading="lazy"
+                                referrerPolicy="no-referrer-when-downgrade"
+                                allowFullScreen
+                                className="h-full w-full border-0"
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Google Maps Directions Button */}

@@ -27,7 +27,10 @@ export interface EventLocation {
   venueName: string;
   /** Verified address — leave empty if still awaiting confirmation */
   address: string;
+  /** Direct Google Maps navigation URL */
   googleMapsUrl: string;
+  /** Optional Google Maps iframe embed URL shown neatly inside the location card */
+  mapEmbedUrl?: string;
   accent: "blush" | "sage";
 }
 
@@ -153,17 +156,23 @@ export const invitationConfig: InvitationConfig = {
     displayDate: "10 January 2027",
     displayDay: "Sunday",
     displayTime: "12:00 PM",
-    venueName: "St Antony's Catholic Church Parish Hall",
-    venueAddress: "",
-    googleMapsUrl: "https://share.google/BpPStR6A1NM4M6YsS",
+    venueName: "St Antony's Catholic Church Parish Hall Irumpupalam",
+    venueAddress:
+      "Irumpupalam, Valara P.O., Kochi - Madurai - Tondi Pt Rd, Chillithodu, Kerala 685561",
+    googleMapsUrl:
+      "https://www.google.com/maps/dir/?api=1&destination=10.0290253,76.8749635&travelmode=driving",
     locations: [
       {
         id: "engagement",
         label: "Engagement Ceremony",
         time: "12:00 PM",
         venueName: "St Antony's Catholic Church Parish Hall Irumpupalam",
-        address: "",
-        googleMapsUrl: "https://share.google/BpPStR6A1NM4M6YsS",
+        address:
+          "Irumpupalam, Valara P.O., Kochi - Madurai - Tondi Pt Rd, Chillithodu, Kerala 685561",
+        googleMapsUrl:
+          "https://www.google.com/maps/dir/?api=1&destination=10.0290253,76.8749635&travelmode=driving",
+        mapEmbedUrl:
+          "https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1s2VHF%2BJX8+St+Antony%27s+Catholic+Church,+Irumpupalam,+Valara+P.O,+Chillithodu,+Kerala+685561!6i16",
         accent: "blush",
       },
     ],
