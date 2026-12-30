@@ -161,7 +161,7 @@ export const invitationConfig: InvitationConfig = {
         id: "engagement",
         label: "Engagement Ceremony",
         time: "12:00 PM",
-        venueName: "St Antony's Catholic Church Parish Hall",
+        venueName: "St Antony's Catholic Church Parish Hall Irumpupalam",
         address: "",
         googleMapsUrl: "https://share.google/BpPStR6A1NM4M6YsS",
         accent: "blush",
