@@ -153,7 +153,7 @@ export const invitationConfig: InvitationConfig = {
     displayDate: "10 January 2027",
     displayDay: "Sunday",
     displayTime: "12:00 PM",
-    venueName: "St Antony's Catholic Church",
+    venueName: "St Antony's Catholic Church Parish Hall",
     venueAddress: "",
     googleMapsUrl: "https://share.google/BpPStR6A1NM4M6YsS",
     locations: [
@@ -161,7 +161,7 @@ export const invitationConfig: InvitationConfig = {
         id: "engagement",
         label: "Engagement Ceremony",
         time: "12:00 PM",
-        venueName: "St Antony's Catholic Church",
+        venueName: "St Antony's Catholic Church Parish Hall",
         address: "",
         googleMapsUrl: "https://share.google/BpPStR6A1NM4M6YsS",
         accent: "blush",
