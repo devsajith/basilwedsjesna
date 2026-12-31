@@ -10,6 +10,8 @@ interface MusicPlayerProps {
   title: string;
   subtitle: string;
   visible: boolean;
+  /** Shows a subtle cue when mobile autoplay was blocked and a tap is needed */
+  needsAttention?: boolean;
 }
 
 export function MusicPlayer({
@@ -18,6 +20,7 @@ export function MusicPlayer({
   title,
   subtitle,
   visible,
+  needsAttention = false,
 }: MusicPlayerProps) {
   if (!visible) return null;
 
@@ -30,6 +33,7 @@ export function MusicPlayer({
     >
       <button
         type="button"
+        data-music-toggle="true"
         onClick={onToggle}
         aria-label={isPlaying ? "Pause background music" : "Play background music"}
         aria-pressed={isPlaying}
@@ -43,6 +47,14 @@ export function MusicPlayer({
               animate={{ rotate: 360 }}
               transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
               className="pointer-events-none absolute inset-[-3px] rounded-full border border-dashed border-dusty-rose/65"
+            />
+          )}
+          {!isPlaying && needsAttention && (
+            <motion.span
+              aria-hidden="true"
+              animate={{ scale: [1, 1.38, 1], opacity: [0.7, 0, 0.7] }}
+              transition={{ duration: 1.9, repeat: Infinity, ease: "easeInOut" }}
+              className="pointer-events-none absolute inset-0 rounded-full border border-dusty-rose-deep/70"
             />
           )}
           {isPlaying ? (
@@ -70,7 +82,11 @@ export function MusicPlayer({
             )}
           </span>
           <span className="text-[10px] tracking-[0.06em] text-ink-muted">
-            {isPlaying ? "Tap to pause" : subtitle}
+            {isPlaying
+              ? "Tap to pause"
+              : needsAttention
+              ? "Tap to play music"
+              : subtitle}
           </span>
         </span>
       </button>

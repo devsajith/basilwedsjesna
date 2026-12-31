@@ -227,7 +227,7 @@ export const invitationConfig: InvitationConfig = {
     youtubeVideoId: "dqixD0f4ifg",
     title: "Background Music",
     subtitle: "Tap to listen",
-    defaultVolume: 0.35,
+    defaultVolume: 0.85,
   },
 
   whatsapp: {

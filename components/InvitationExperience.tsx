@@ -64,12 +64,26 @@ export function InvitationExperience({
 
   const [envelopeOpen, setEnvelopeOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [needsUnlock, setNeedsUnlock] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ytContainerRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YouTubePlayer | null>(null);
   const ytReadyRef = useRef(false);
   const pendingPlayRef = useRef(false);
+  const userPausedRef = useRef(false);
+  const unlockCheckTimerRef = useRef<number | null>(null);
+
+  const clearUnlockTimer = useCallback(() => {
+    if (unlockCheckTimerRef.current !== null) {
+      window.clearTimeout(unlockCheckTimerRef.current);
+      unlockCheckTimerRef.current = null;
+    }
+  }, []);
+
+  const targetYouTubeVolume = Math.round(
+    Math.max(0, Math.min(1, config.music.defaultVolume)) * 100
+  );
 
   // Initialize local <audio> listeners when not using YouTube
   useEffect(() => {
@@ -80,7 +94,10 @@ export function InvitationExperience({
 
     const handleEnded = () => setIsPlaying(false);
     const handlePause = () => setIsPlaying(false);
-    const handlePlay = () => setIsPlaying(true);
+    const handlePlay = () => {
+      setIsPlaying(true);
+      setNeedsUnlock(false);
+    };
 
     audio.addEventListener("ended", handleEnded);
     audio.addEventListener("pause", handlePause);
@@ -93,13 +110,28 @@ export function InvitationExperience({
     };
   }, [useYouTube, config.music.defaultVolume]);
 
+  // Helper to verify whether YouTube actually started playing after a deferred/auto attempt
+  const schedulePlaybackCheck = useCallback(() => {
+    clearUnlockTimer();
+    unlockCheckTimerRef.current = window.setTimeout(() => {
+      unlockCheckTimerRef.current = null;
+      if (userPausedRef.current) return;
+      const player = ytPlayerRef.current;
+      try {
+        const state = player?.getPlayerState();
+        if (state !== window.YT?.PlayerState.PLAYING) {
+          setNeedsUnlock(true);
+        }
+      } catch {
+        setNeedsUnlock(true);
+      }
+    }, 900);
+  }, [clearUnlockTimer]);
+
   // Initialize official YouTube IFrame Player API when youtubeVideoId is set
   useEffect(() => {
     if (!useYouTube) return;
     let cancelled = false;
-    const targetVolume = Math.round(
-      Math.max(0, Math.min(1, config.music.defaultVolume)) * 100
-    );
 
     const createPlayer = () => {
       if (cancelled || !ytContainerRef.current || !window.YT?.Player) return;
@@ -129,19 +161,25 @@ export function InvitationExperience({
           onReady: (event) => {
             if (cancelled) return;
             ytReadyRef.current = true;
-            event.target.setVolume(targetVolume);
-            if (pendingPlayRef.current) {
+            event.target.setVolume(targetYouTubeVolume);
+            if (pendingPlayRef.current && !userPausedRef.current) {
               pendingPlayRef.current = false;
               event.target.unMute();
               event.target.playVideo();
+              schedulePlaybackCheck();
             }
           },
           onStateChange: (event) => {
             if (cancelled || !window.YT) return;
             if (event.data === window.YT.PlayerState.PLAYING) {
+              clearUnlockTimer();
               setIsPlaying(true);
+              setNeedsUnlock(false);
             } else if (event.data === window.YT.PlayerState.PAUSED) {
               setIsPlaying(false);
+              if (!userPausedRef.current) {
+                setNeedsUnlock(true);
+              }
             } else if (event.data === window.YT.PlayerState.ENDED) {
               event.target.seekTo(0, true);
               event.target.playVideo();
@@ -149,8 +187,10 @@ export function InvitationExperience({
           },
           onError: () => {
             if (cancelled) return;
+            clearUnlockTimer();
             pendingPlayRef.current = false;
             setIsPlaying(false);
+            setNeedsUnlock(false);
           },
         },
       });
@@ -176,6 +216,7 @@ export function InvitationExperience({
 
     return () => {
       cancelled = true;
+      clearUnlockTimer();
       ytReadyRef.current = false;
       pendingPlayRef.current = false;
       if (ytPlayerRef.current) {
@@ -187,24 +228,33 @@ export function InvitationExperience({
         ytPlayerRef.current = null;
       }
     };
-  }, [useYouTube, youtubeVideoId, config.music.defaultVolume]);
+  }, [
+    useYouTube,
+    youtubeVideoId,
+    targetYouTubeVolume,
+    clearUnlockTimer,
+    schedulePlaybackCheck,
+  ]);
 
   const tryStartMusic = useCallback(() => {
+    userPausedRef.current = false;
+
     if (useYouTube) {
       const player = ytPlayerRef.current;
       if (player && ytReadyRef.current) {
         try {
-          player.setVolume(
-            Math.round(Math.max(0, Math.min(1, config.music.defaultVolume)) * 100)
-          );
+          player.setVolume(targetYouTubeVolume);
           player.unMute();
           player.playVideo();
+          schedulePlaybackCheck();
         } catch {
           setIsPlaying(false);
+          setNeedsUnlock(true);
         }
       } else {
-        // Player script still loading; start once onReady fires
+        // Player script still loading; start onReady and arm one-tap fallback unlock
         pendingPlayRef.current = true;
+        setNeedsUnlock(true);
       }
       return;
     }
@@ -215,32 +265,75 @@ export function InvitationExperience({
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.then === "function") {
       playPromise
-        .then(() => setIsPlaying(true))
+        .then(() => {
+          setIsPlaying(true);
+          setNeedsUnlock(false);
+        })
         .catch(() => {
-          // Browser autoplay policy blocked playback; user can tap floating button
+          // Browser autoplay policy blocked playback; retry on next tap
           setIsPlaying(false);
+          setNeedsUnlock(true);
         });
     }
-  }, [useYouTube, config.music.defaultVolume]);
+  }, [useYouTube, targetYouTubeVolume, config.music.defaultVolume, schedulePlaybackCheck]);
+
+  // If mobile autoplay was blocked after opening the envelope, retry automatically
+  // on the guest's very next tap anywhere outside the music toggle button.
+  useEffect(() => {
+    if (!needsUnlock || isPlaying) return;
+
+    const handleGestureUnlock = (event: Event) => {
+      if (userPausedRef.current) return;
+      const target = event.target as Element | null;
+      if (target?.closest?.('[data-music-toggle="true"]')) return;
+      tryStartMusic();
+    };
+
+    window.addEventListener("touchend", handleGestureUnlock, {
+      passive: true,
+      capture: true,
+    });
+    window.addEventListener("click", handleGestureUnlock, {
+      passive: true,
+      capture: true,
+    });
+
+    return () => {
+      window.removeEventListener("touchend", handleGestureUnlock, {
+        capture: true,
+      });
+      window.removeEventListener("click", handleGestureUnlock, {
+        capture: true,
+      });
+    };
+  }, [needsUnlock, isPlaying, tryStartMusic]);
 
   const handleToggleMusic = useCallback(() => {
     if (useYouTube) {
       const player = ytPlayerRef.current;
       if (!player || !ytReadyRef.current) {
-        pendingPlayRef.current = !pendingPlayRef.current;
+        const nextPending = !pendingPlayRef.current;
+        pendingPlayRef.current = nextPending;
+        userPausedRef.current = !nextPending;
+        setNeedsUnlock(nextPending);
         return;
       }
       try {
-        if (isPlaying) {
+        const currentlyPlaying =
+          player.getPlayerState() === window.YT?.PlayerState.PLAYING || isPlaying;
+        if (currentlyPlaying) {
+          userPausedRef.current = true;
           pendingPlayRef.current = false;
+          clearUnlockTimer();
+          setNeedsUnlock(false);
           player.pauseVideo();
           setIsPlaying(false);
         } else {
-          player.setVolume(
-            Math.round(Math.max(0, Math.min(1, config.music.defaultVolume)) * 100)
-          );
+          userPausedRef.current = false;
+          player.setVolume(targetYouTubeVolume);
           player.unMute();
           player.playVideo();
+          schedulePlaybackCheck();
         }
       } catch {
         setIsPlaying(false);
@@ -253,19 +346,28 @@ export function InvitationExperience({
     if (audio.paused) {
       tryStartMusic();
     } else {
+      userPausedRef.current = true;
+      setNeedsUnlock(false);
       audio.pause();
       setIsPlaying(false);
     }
-  }, [useYouTube, isPlaying, config.music.defaultVolume, tryStartMusic]);
+  }, [
+    useYouTube,
+    isPlaying,
+    targetYouTubeVolume,
+    clearUnlockTimer,
+    schedulePlaybackCheck,
+    tryStartMusic,
+  ]);
 
   return (
     <>
       {useYouTube ? (
-        /* Off-screen YouTube IFrame Player container kept at 200x200 for reliable audio playback */
+        /* Kept inside viewport behind <main> at 200x200 so mobile browsers don't throttle it */
         <div
           ref={ytContainerRef}
           aria-hidden="true"
-          className="pointer-events-none fixed -top-[9999px] -left-[9999px] h-[200px] w-[200px] overflow-hidden opacity-0"
+          className="pointer-events-none fixed bottom-0 left-0 z-0 h-[200px] w-[200px] overflow-hidden opacity-[0.01]"
         />
       ) : (
         /* Hidden looping audio element controlled strictly by user interaction */
@@ -273,7 +375,7 @@ export function InvitationExperience({
           ref={audioRef}
           src={config.music.src}
           loop
-          preload="none"
+          preload="auto"
           aria-hidden="true"
         />
       )}
@@ -288,7 +390,7 @@ export function InvitationExperience({
 
       {/* Main SSR Invitation Content */}
       <main
-        className={`flex flex-1 flex-col transition-opacity duration-700 ${
+        className={`relative z-10 flex flex-1 flex-col bg-ivory transition-opacity duration-700 ${
           envelopeOpen ? "opacity-100" : "opacity-95"
         }`}
       >
@@ -320,6 +422,7 @@ export function InvitationExperience({
       <MusicPlayer
         visible={envelopeOpen}
         isPlaying={isPlaying}
+        needsAttention={needsUnlock}
         onToggle={handleToggleMusic}
         title={config.music.title}
         subtitle={config.music.subtitle}
